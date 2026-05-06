@@ -9,7 +9,11 @@ function getServiceAccount(): admin.ServiceAccount | null {
   if (rawKey) {
     try {
       return JSON.parse(rawKey) as admin.ServiceAccount;
-    } catch {
+    } catch (e) {
+      console.error(
+        "[Firebase Admin] FIREBASE_SERVICE_ACCOUNT_KEY no es JSON válido. Revisa comillas y que pegaste el objeto completo en Vercel.",
+        e instanceof Error ? e.message : e,
+      );
       return null;
     }
   }
@@ -45,7 +49,9 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<DecodedIdT
   if (!app) return null;
   try {
     return await getAuth(app).verifyIdToken(idToken);
-  } catch {
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("[Firebase Admin] verifyIdToken falló:", msg);
     return null;
   }
 }
