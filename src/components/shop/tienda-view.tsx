@@ -81,6 +81,12 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
       });
       const data = (await res.json()) as { ok?: boolean; orderId?: string; error?: string; hint?: string };
       if (!res.ok || !data.ok) {
+        if (data.error === "firebase_admin_not_configured") {
+          throw new Error(
+            data.hint ??
+              "El servidor no tiene Firebase Admin (FIREBASE_SERVICE_ACCOUNT_KEY en Vercel). Revisa variables y redeploy.",
+          );
+        }
         if (res.status === 401) throw new Error("Sesión inválida. Entra de nuevo.");
         if (data.error === "email_not_verified") {
           throw new Error("Verifica tu correo antes de pedir.");
@@ -121,6 +127,12 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
       });
       const data = (await res.json()) as { ok?: boolean; orderId?: string; error?: string; hint?: string };
       if (!res.ok || !data.ok) {
+        if (data.error === "firebase_admin_not_configured") {
+          throw new Error(
+            data.hint ??
+              "El servidor no tiene Firebase Admin (FIREBASE_SERVICE_ACCOUNT_KEY en Vercel). Revisa variables y redeploy.",
+          );
+        }
         if (res.status === 401) throw new Error("Sesión inválida. Entra de nuevo.");
         if (data.error === "email_not_verified") throw new Error("Verifica tu correo antes de pagar.");
         if (data.error === "firestore_not_configured") {

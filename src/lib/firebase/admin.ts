@@ -38,9 +38,53 @@ function ensureAdminApp(): admin.app.App | null {
   const sa = getServiceAccount();
   if (!sa) return null;
   if (admin.apps.length === 0) {
-    admin.initializeApp({ credential: admin.credential.cert(sa) });
+    try {
+      admin.initializeApp({ credential: admin.credential.cert(sa) });
+    } catch (e) {
+      console.error("[Firebase Admin] initializeApp falló (clave o JSON inválidos):", e);
+      return null;
+    }
   }
   return admin.app();
+}
+
+/** Diagnóstico seguro (sin secretos) para /api/health/firebase-admin */
+function serviceAccountProjectId(sa: admin.ServiceAccount | null): string | null {
+  if (!sa) return null;
+  const r = sa as unknown as Record<string, unknown>;
+  const id = r.project_id ?? r.projectId;
+  return typeof id === "string" && id.length > 0 ? id : null;
+}
+
+export function getFirebaseAdminHealth(): {
+  adminCredentialsLoadOk: boolean;
+  serviceAccountProjectId: string | null;
+  nextPublicFirebaseProjectId: string | null;
+  projectsMatch: boolean | null;
+  hint: string;
+} {
+  const sa = getServiceAccount();
+  const saPid = serviceAccountProjectId(sa);
+  const pub = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() ?? "";
+  const adminOk = sa !== null;
+  let projectsMatch: boolean | null = null;
+  if (saPid && pub) projectsMatch = saPid === pub;
+
+  let hint = "OK";
+  if (!adminOk) {
+    hint =
+      "No se pudo cargar la cuenta de servicio. En Vercel usa FIREBASE_SERVICE_ACCOUNT_KEY (JSON en una línea), no solo PATH a un archivo local.";
+  } else if (pub && projectsMatch === false) {
+    hint = `El service account es del proyecto "${saPid}" pero NEXT_PUBLIC_FIREBASE_PROJECT_ID es "${pub}". Deben ser el mismo.`;
+  }
+
+  return {
+    adminCredentialsLoadOk: adminOk,
+    serviceAccountProjectId: saPid || null,
+    nextPublicFirebaseProjectId: pub || null,
+    projectsMatch,
+    hint,
+  };
 }
 
 /** Verifica JWT de Firebase Auth (reclamos completos, p. ej. `email_verified`). */

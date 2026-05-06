@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getDecodedUserFromRequest, getShopUidFromRequest } from "@/lib/auth/request-user";
-import { getAdminFirestore } from "@/lib/firebase/admin";
+import { getAdminFirestore, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { createOrderBodySchema } from "@/lib/shop/order-schema";
 import { createOrderFromLines } from "@/lib/shop/orders-service";
 
@@ -11,6 +11,16 @@ export async function POST(req: Request) {
   try {
     const uid = await getShopUidFromRequest(req);
     if (!uid) {
+      if (!isFirebaseAdminConfigured()) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "firebase_admin_not_configured",
+            hint: "En Vercel define FIREBASE_SERVICE_ACCOUNT_KEY con el JSON del service account (una línea) y redeploy. PATH a .json local no funciona en el servidor.",
+          },
+          { status: 503 },
+        );
+      }
       const probe = await getDecodedUserFromRequest(req);
       const reason = probe?.uid && probe.email_verified !== true ? "email_not_verified" : "unauthorized";
       const status = reason === "email_not_verified" ? 403 : 401;
@@ -21,7 +31,7 @@ export async function POST(req: Request) {
           hint:
             reason === "email_not_verified"
               ? "Confirma tu correo con el enlace que envió Firebase."
-              : "Authorization: Bearer <Firebase ID token>",
+              : "Token no válido o expirado. Cierra sesión y entra de nuevo.",
         },
         { status },
       );
