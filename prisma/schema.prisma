@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Catálogo (futura tienda)
+model Product {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  name        String
+  description String?
+  priceCents  Int
+  currency    String      @default("MXN")
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  orderItems OrderItem[]
+}
+
+enum OrderStatus {
+  DRAFT
+  AWAITING_PAYMENT
+  PAID
+  FULFILLED
+  CANCELED
+}
+
+/// Orden/compra del cliente (conectable a PayPal luego via `payments`)
+model Order {
+  id         String       @id @default(cuid())
+  status     OrderStatus  @default(DRAFT)
+  currency   String       @default("MXN")
+  subtotalCents Int       @default(0)
+  taxCents      Int       @default(0)
+  totalCents    Int       @default(0)
+
+  customerEmail String?
+  customerName  String?
+  notes         String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items    OrderItem[]
+  payments Payment[]
+}
+
+model OrderItem {
+  id         String @id @default(cuid())
+
+  orderId    String
+  order      Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId  String?
+  product    Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  name       String
+  unitPriceCents Int
+  qty        Int    @default(1)
+
+  createdAt DateTime @default(now())
+}
+
+enum PaymentProvider {
+  PAYPAL
+}
+
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+/// Stub para integración futura (captura webhooks de PayPal)
+model Payment {
+  id        String          @id @default(cuid())
+  provider  PaymentProvider @default(PAYPAL)
+  status    PaymentStatus   @default(CREATED)
+
+  providerPaymentId String? @unique
+  rawPayload        String? // JSON string (temporal; en prod conviene normalizar)
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

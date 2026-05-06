@@ -1,0 +1,64 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+
+# Vercel (CLI / enlaces locales; no subir metadatos de deploy)
+.vercel
+
+# Variables de entorno — nunca secretos al repo. Plantilla sí:
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE / editor
+.idea/
+*.swp
+*.swo
+
+# TypeScript / build
+*.tsbuildinfo
+
+# Prisma — SQLite local
+/prisma/dev.db
+/prisma/dev.db-journal
+prisma/*.db
+prisma/*.db-journal
+
+# Firebase Admin — claves de cuenta de servicio (nunca al repo)
+*-firebase-adminsdk*.json
+firebase-adminsdk*.json
+serviceAccount*.json
+
+# Firebase emulator (si lo usas)
+.firebase/
+
+# Cloud Functions — salida de compilación TypeScript
+functions/lib/
+
+# Tests / cobertura (si añades Jest/Vitest)
+coverage/
+.nyc_output/
+
+# Misc
+*.pem
+*.key
+cert.pem
+localhost.pem
+
+# Artefactos Cursor (imágenes con ruta absoluta en el nombre); no versionar
+**/c__Users*.png
