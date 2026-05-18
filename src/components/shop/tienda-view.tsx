@@ -7,6 +7,8 @@ import { useAuth } from "@/components/auth/auth-context";
 import { Button } from "@/components/button";
 import { Container } from "@/components/container";
 import { MisPedidos } from "@/components/shop/mis-pedidos";
+import { PayPalCheckoutButtons } from "@/components/shop/paypal-checkout-buttons";
+import { requestPaypalOrderId } from "@/lib/paypal/create-order-client";
 import { formatPriceMxn } from "@/lib/shop/format-price";
 import type { ShopProduct } from "@/lib/shop/types";
 
@@ -36,7 +38,8 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [lastOrderId, setLastOrderId] = useState<string | null>(null);
-  const [paypalLoading, setPaypalLoading] = useState(false);
+  const [paypalBusy, setPaypalBusy] = useState(false);
+  const [paypalSuccess, setPaypalSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     setCart(readCart());
@@ -105,18 +108,17 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
     }
   }, [cart, persist, getIdToken]);
 
-  /** Crea el pedido en Firestore y abre PayPal; al volver del pago aparece como pagado en Mis pedidos. */
-  const payCartWithPaypal = useCallback(async () => {
-    if (cart.length === 0) return;
-    setCheckoutError(null);
-    setLastOrderId(null);
-    setPaypalLoading(true);
-    let navigatingToPaypal = false;
-    const payloadLines = cart.map((l) => ({ productId: l.productId, qty: l.qty }));
-    try {
-      const token = await getIdToken();
+  const createPaypalOrderFromCart = useCallback(
+    async (fetchToken: () => Promise<string | null>) => {
+      if (cart.length === 0) throw new Error("El carrito está vacío.");
+      setCheckoutError(null);
+      setPaypalSuccess(null);
+      setLastOrderId(null);
+
+      const token = await fetchToken();
       if (!token) throw new Error("Sesión expirada. Vuelve a entrar.");
 
+      const payloadLines = cart.map((l) => ({ productId: l.productId, qty: l.qty }));
       const res = await fetch("/api/shop/orders", {
         method: "POST",
         headers: {
@@ -146,41 +148,10 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
       setLastOrderId(orderId);
       persist([]);
 
-      const pres = await fetch("/api/paypal/create-order", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ orderId }),
-      });
-      const pdata = (await pres.json()) as { ok?: boolean; approvalUrl?: string; error?: string; hint?: string };
-      if (!pres.ok || !pdata.ok) {
-        if (pdata.error === "paypal_not_configured") {
-          throw new Error(
-            "El pedido quedó guardado. PayPal no está configurado: completa el pago más abajo en Mis pedidos cuando esté listo.",
-          );
-        }
-        if (pdata.error === "already_paid") throw new Error("Este pedido ya está pagado.");
-        if (pres.status === 401) throw new Error("Sesión inválida.");
-        if (pdata.error === "email_not_verified") throw new Error("Verifica tu correo antes de pagar.");
-        if (pres.status === 403) throw new Error("El pedido no pertenece a tu cuenta.");
-        throw new Error(
-          pdata.error
-            ? `El pedido quedó guardado (${orderId}). No se pudo abrir PayPal: ${pdata.error}. Paga desde Mis pedidos.`
-            : "El pedido quedó guardado. Paga desde Mis pedidos.",
-        );
-      }
-      if (pdata.approvalUrl) {
-        navigatingToPaypal = true;
-        window.location.href = pdata.approvalUrl;
-      }
-    } catch (err) {
-      setCheckoutError(err instanceof Error ? err.message : "Error de red");
-    } finally {
-      if (!navigatingToPaypal) setPaypalLoading(false);
-    }
-  }, [cart, persist, getIdToken]);
+      return requestPaypalOrderId(token, { orderId });
+    },
+    [cart, persist],
+  );
 
   return (
     <div className="bg-neutral-50 pb-20 pt-10 sm:pt-14">
@@ -210,7 +181,7 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
               Catálogo y pedidos en <strong className="font-semibold text-neutral-800">Firestore</strong> (
               <code className="rounded bg-neutral-200/80 px-1.5 py-0.5 text-sm">products</code>,{" "}
               <code className="rounded bg-neutral-200/80 px-1.5 py-0.5 text-sm">orders</code>). Los precios se validan en el servidor al
-              crear el pedido desde el carrito al pagar con PayPal; al confirmar en PayPal el pedido queda{" "}
+              crear el pedido desde el carrito al pagar; al confirmar en la ventana de PayPal el pedido queda{" "}
               <strong className="font-semibold text-neutral-800">pagado</strong> automáticamente (sandbox o live según{" "}
               <code className="text-xs">PAYPAL_ENV</code>).
             </p>
@@ -285,14 +256,17 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
               </div>
               {checkoutError ? (
                 <p className="mt-3 text-xs font-semibold text-red-600">{checkoutError}</p>
+              ) : paypalSuccess ? (
+                <p className="mt-3 text-xs font-semibold text-emerald-700">{paypalSuccess}</p>
               ) : (
                 <p className="mt-3 text-xs leading-relaxed text-neutral-500">
-                  <strong className="font-medium text-neutral-700">Pagar con PayPal</strong> crea tu pedido, te lleva a PayPal y, al
-                  terminar, queda marcado como <strong className="font-medium">Pagado</strong> en Mis pedidos. También puedes{" "}
+                  Elige <strong className="font-medium text-neutral-700">PayPal</strong> o{" "}
+                  <strong className="font-medium text-neutral-700">tarjeta débito/crédito</strong> en la ventana emergente (en
+                  español). Al terminar, el pedido queda <strong className="font-medium">Pagado</strong> en Mis pedidos. También puedes{" "}
                   <strong className="font-medium">guardar sin pagar</strong> y liquidar después.
                 </p>
               )}
-              {lastOrderId && !paypalLoading ? (
+              {lastOrderId && !paypalBusy && !paypalSuccess ? (
                 <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950">
                   Pedido pendiente de pago: <code className="break-all">{lastOrderId}</code>.{" "}
                   <a className="font-semibold text-brand-700 underline hover:no-underline" href="#mis-pedidos">
@@ -300,18 +274,28 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
                   </a>
                 </p>
               ) : null}
+              <div className="mt-4 min-h-[88px] w-full">
+                <PayPalCheckoutButtons
+                  disabled={cart.length === 0 || checkoutLoading}
+                  className="w-full"
+                  getIdToken={getIdToken}
+                  createPaypalOrder={createPaypalOrderFromCart}
+                  onBusyChange={setPaypalBusy}
+                  onError={(msg) => setCheckoutError(msg)}
+                  onPaid={({ orderId }) => {
+                    setCheckoutError(null);
+                    setPaypalSuccess(
+                      orderId
+                        ? `¡Pago recibido! Pedido ${orderId} marcado como pagado.`
+                        : "¡Pago recibido! Revisa Mis pedidos.",
+                    );
+                    setLastOrderId(null);
+                  }}
+                />
+              </div>
               <Button
                 type="button"
-                disabled={cart.length === 0 || paypalLoading || checkoutLoading}
-                className="mt-4 w-full"
-                variant="primary"
-                onClick={() => void payCartWithPaypal()}
-              >
-                {paypalLoading ? "Preparando pago…" : "Pagar con PayPal"}
-              </Button>
-              <Button
-                type="button"
-                disabled={cart.length === 0 || checkoutLoading || paypalLoading}
+                disabled={cart.length === 0 || checkoutLoading || paypalBusy}
                 variant="ghost"
                 className="mt-2 w-full !text-neutral-800 ring-1 ring-neutral-200"
                 onClick={() => void createOrderOnly()}

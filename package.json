@@ -14,6 +14,7 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@paypal/react-paypal-js": "^9.2.0",
     "@prisma/client": "^6.17.0",
     "clsx": "^2.1.1",
     "firebase": "^12.12.1",

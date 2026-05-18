@@ -50,7 +50,7 @@ export async function paypalCreateOrder(params: {
   paypalCustomId?: string;
   description?: string;
   invoiceId?: string;
-}): Promise<{ paypalOrderId: string; approvalUrl: string } | null> {
+}): Promise<{ paypalOrderId: string; approvalUrl: string | null } | null> {
   const access = await paypalGetAccessToken();
   if (!access) return null;
 
@@ -78,6 +78,7 @@ export async function paypalCreateOrder(params: {
       shipping_preference: "NO_SHIPPING",
       brand_name: params.brandName ?? "JJ Hermanos",
       locale: "es-MX",
+      landing_page: "NO_PREFERENCE",
     },
   };
 
@@ -99,9 +100,10 @@ export async function paypalCreateOrder(params: {
 
   const json = (await res.json()) as CreateOrderResponse;
   const approval = json.links?.find((l) => l.rel === "approve" || l.rel === "payer-action");
-  if (!json.id || !approval?.href) return null;
 
-  return { paypalOrderId: json.id, approvalUrl: approval.href };
+  if (!json.id) return null;
+
+  return { paypalOrderId: json.id, approvalUrl: approval?.href ?? null };
 }
 
 type CaptureUnit = {

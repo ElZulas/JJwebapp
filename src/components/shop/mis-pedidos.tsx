@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/button";
+import { PayPalCheckoutButtons } from "@/components/shop/paypal-checkout-buttons";
+import { requestPaypalOrderId } from "@/lib/paypal/create-order-client";
 import { formatPriceMxn } from "@/lib/shop/format-price";
 
 import { useAuth } from "@/components/auth/auth-context";
@@ -47,16 +49,6 @@ function badgeForRow(r: Row): { label: string; className: string } {
   return { label: r.status, className: "bg-neutral-200 text-neutral-800" };
 }
 
-function paypalErrorFromResponse(res: Response, data: { error?: string; hint?: string; orderId?: string }): string {
-  if (data.error === "paypal_not_configured") return "PayPal no está configurado en el servidor.";
-  if (data.error === "email_not_verified") return "Confirma tu correo antes de pagar.";
-  if (data.error === "order_not_found") return "Un pedido de la lista ya no existe o fue borrado.";
-  if (data.error === "already_paid") return "Este pedido ya está pagado.";
-  if (data.error === "forbidden") return "Este pedido no pertenece a tu cuenta.";
-  if (res.status === 401) return "Sesión inválida. Vuelve a entrar.";
-  return data.error ?? "No se pudo iniciar el pago";
-}
-
 export function MisPedidos() {
   const { user, getIdToken, loading: authLoading } = useAuth();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -66,9 +58,9 @@ export function MisPedidos() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailErr, setDetailErr] = useState<string | null>(null);
   const [detail, setDetail] = useState<OrderDetail | null>(null);
-  const [payBusyId, setPayBusyId] = useState<string | null>(null);
-  const [payAllBusy, setPayAllBusy] = useState(false);
+  const [paypalBusy, setPaypalBusy] = useState(false);
   const [payMsg, setPayMsg] = useState<string | null>(null);
+  const [paySuccess, setPaySuccess] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -166,55 +158,43 @@ export function MisPedidos() {
     [expandedId, getIdToken],
   );
 
-  const payOne = useCallback(
-    async (orderId: string) => {
+  const createPaypalOrderForOne = useCallback(
+    async (orderId: string, fetchToken: () => Promise<string | null>) => {
       setPayMsg(null);
-      setPayBusyId(orderId);
-      try {
-        const token = await getIdToken();
-        if (!token) throw new Error("Sesión expirada.");
-        const res = await fetch("/api/paypal/create-order", {
-          method: "POST",
-          headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ orderId }),
-        });
-        const data = (await res.json()) as { ok?: boolean; approvalUrl?: string; error?: string; hint?: string };
-        if (!res.ok || !data.ok) {
-          throw new Error(paypalErrorFromResponse(res, data));
-        }
-        if (data.approvalUrl) window.location.href = data.approvalUrl;
-      } catch (e) {
-        setPayMsg(e instanceof Error ? e.message : "Error de red");
-      } finally {
-        setPayBusyId(null);
-      }
+      setPaySuccess(null);
+      const token = await fetchToken();
+      if (!token) throw new Error("Sesión expirada.");
+      return requestPaypalOrderId(token, { orderId });
     },
-    [getIdToken],
+    [],
   );
 
-  const payAllPending = useCallback(async () => {
-    if (pendingIds.length === 0) return;
-    setPayMsg(null);
-    setPayAllBusy(true);
-    try {
-      const token = await getIdToken();
+  const createPaypalOrderForAll = useCallback(
+    async (fetchToken: () => Promise<string | null>) => {
+      if (pendingIds.length === 0) throw new Error("No hay pedidos pendientes.");
+      setPayMsg(null);
+      setPaySuccess(null);
+      const token = await fetchToken();
       if (!token) throw new Error("Sesión expirada.");
-      const res = await fetch("/api/paypal/create-batch", {
-        method: "POST",
-        headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ orderIds: pendingIds }),
-      });
-      const data = (await res.json()) as { ok?: boolean; approvalUrl?: string; error?: string; hint?: string };
-      if (!res.ok || !data.ok) {
-        throw new Error(paypalErrorFromResponse(res, data));
+      return requestPaypalOrderId(token, { orderIds: pendingIds });
+    },
+    [pendingIds],
+  );
+
+  const handlePaid = useCallback(
+    (result: { orderId?: string; orderIds?: string[]; batch?: boolean }) => {
+      setPayMsg(null);
+      if (result.batch && result.orderIds?.length) {
+        setPaySuccess(`Pago recibido: ${result.orderIds.length} pedido(s) marcados como pagados.`);
+      } else if (result.orderId) {
+        setPaySuccess(`Pago recibido. Pedido ${result.orderId} pagado.`);
+      } else {
+        setPaySuccess("Pago recibido correctamente.");
       }
-      if (data.approvalUrl) window.location.href = data.approvalUrl;
-    } catch (e) {
-      setPayMsg(e instanceof Error ? e.message : "Error de red");
-    } finally {
-      setPayAllBusy(false);
-    }
-  }, [getIdToken, pendingIds]);
+      void load();
+    },
+    [load],
+  );
 
   if (authLoading || loading) {
     return <p className="text-sm text-neutral-600">Cargando pedidos…</p>;
@@ -240,22 +220,26 @@ export function MisPedidos() {
   return (
     <div className="space-y-4">
       {payMsg ? <p className="text-sm font-medium text-red-600">{payMsg}</p> : null}
+      {paySuccess ? <p className="text-sm font-medium text-emerald-700">{paySuccess}</p> : null}
 
       {pendingIds.length > 0 ? (
-        <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/90 p-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="text-sm text-amber-950">
             <p className="font-semibold">Tienes {pendingIds.length} pedido(s) sin pagar</p>
-            <p className="mt-1 text-xs text-amber-900/90">Total combinado: {formatPriceMxn(pendingTotal)}</p>
+            <p className="mt-1 text-xs text-amber-900/90">
+              Total combinado: {formatPriceMxn(pendingTotal)} · ventana emergente en español (PayPal o tarjeta).
+            </p>
           </div>
-          <Button
-            type="button"
-            variant="primary"
-            className="w-full shrink-0 sm:w-auto"
-            disabled={payAllBusy}
-            onClick={() => void payAllPending()}
-          >
-            {payAllBusy ? "Abriendo PayPal…" : "Pagar todos con PayPal"}
-          </Button>
+          <div className="w-full max-w-md shrink-0 sm:w-auto">
+            <PayPalCheckoutButtons
+              disabled={paypalBusy}
+              getIdToken={getIdToken}
+              createPaypalOrder={createPaypalOrderForAll}
+              onBusyChange={setPaypalBusy}
+              onError={(msg) => setPayMsg(msg)}
+              onPaid={handlePaid}
+            />
+          </div>
         </div>
       ) : null}
 
@@ -306,15 +290,16 @@ export function MisPedidos() {
                     {open ? "Ocultar" : "Ver detalle"}
                   </Button>
                   {canPay ? (
-                    <Button
-                      type="button"
-                      variant="primary"
-                      disabled={payBusyId !== null || payAllBusy}
-                      className={payBusyId === r.id ? "opacity-70" : ""}
-                      onClick={() => void payOne(r.id)}
-                    >
-                      {payBusyId === r.id ? "PayPal…" : "Pagar"}
-                    </Button>
+                    <div className="w-full min-w-[200px] max-w-[220px] sm:w-auto">
+                      <PayPalCheckoutButtons
+                        disabled={paypalBusy}
+                        getIdToken={getIdToken}
+                        createPaypalOrder={(fetchToken) => createPaypalOrderForOne(r.id, fetchToken)}
+                        onBusyChange={setPaypalBusy}
+                        onError={(msg) => setPayMsg(msg)}
+                        onPaid={handlePaid}
+                      />
+                    </div>
                   ) : null}
                 </div>
               </div>
