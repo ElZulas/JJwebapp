@@ -42,10 +42,10 @@ async function sync() {
   }
 
   console.log("Sync completado:");
-  console.log(`  Nuevos: ${result.imported}`);
-  console.log(`  Actualizados: ${result.updated}`);
+  console.log(`  Guardados en Firestore: ${result.updated}`);
   console.log(`  Omitidos: ${result.skipped}`);
-  console.log(`  IDs Firestore: ${result.productIds.length}`);
+  console.log(`  IDs: ${result.productIds.length}`);
+  console.log("Siguiente paso: npm run shop:export-snapshot  (respaldo local sin lecturas)");
 }
 
 const mode = process.argv[2] === "health" ? "health" : "sync";

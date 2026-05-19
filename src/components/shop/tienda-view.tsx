@@ -10,7 +10,7 @@ import { MisPedidos } from "@/components/shop/mis-pedidos";
 import { PayPalCheckoutButtons } from "@/components/shop/paypal-checkout-buttons";
 import { requestPaypalOrderId } from "@/lib/paypal/create-order-client";
 import { formatPriceMxn } from "@/lib/shop/format-price";
-import type { ShopProduct } from "@/lib/shop/types";
+import type { ShopProduct, ShopSubcategory } from "@/lib/shop/types";
 
 const CART_KEY = "jj-shop-cart-demo-v1";
 
@@ -32,8 +32,19 @@ function writeCart(lines: CartLine[]) {
   localStorage.setItem(CART_KEY, JSON.stringify(lines));
 }
 
-export function TiendaView({ products }: { products: ShopProduct[] }) {
+export function TiendaView({
+  products,
+  subcategories = [],
+  quotaExceeded = false,
+  catalogSource,
+}: {
+  products: ShopProduct[];
+  subcategories?: ShopSubcategory[];
+  quotaExceeded?: boolean;
+  catalogSource?: string;
+}) {
   const { user, logout, getIdToken } = useAuth();
+  const [selectedSubId, setSelectedSubId] = useState<string | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -63,6 +74,11 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
 
   const subtotal = useMemo(() => cart.reduce((acc, l) => acc + l.priceMxn * l.qty, 0), [cart]);
   const count = useMemo(() => cart.reduce((acc, l) => acc + l.qty, 0), [cart]);
+
+  const filteredProducts = useMemo(() => {
+    if (!selectedSubId) return products;
+    return products.filter((p) => p.syscomCategoryIds?.includes(selectedSubId));
+  }, [products, selectedSubId]);
 
   const createOrderOnly = useCallback(async () => {
     if (cart.length === 0) return;
@@ -154,22 +170,47 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
   );
 
   return (
-    <div className="bg-neutral-50 pb-20 pt-10 sm:pt-14">
+    <div className="bg-neutral-50 pb-20 pt-10 dark:bg-neutral-950 sm:pt-14">
       <Container>
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm shadow-sm dark:border-neutral-700 dark:bg-neutral-900">
           <div>
-            <span className="text-neutral-500">Sesión: </span>
-            <span className="font-semibold text-neutral-900">{user?.email ?? "—"}</span>
+            <span className="text-neutral-500 dark:text-neutral-400">Sesión: </span>
+            <span className="font-semibold text-neutral-900 dark:text-neutral-100">{user?.email ?? "—"}</span>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            className="!text-neutral-700 ring-1 ring-neutral-200"
-            onClick={() => void logout().then(() => (window.location.href = "/cuenta/entrar?next=/tienda"))}
-          >
-            Salir
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button href="/cuenta/perfil" variant="ghost" className="!text-brand-700 ring-1 ring-brand-500/25 dark:!text-brand-300">
+              Mi perfil
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="!text-neutral-700 ring-1 ring-neutral-200 dark:!text-neutral-200 dark:ring-neutral-600"
+              onClick={() => void logout().then(() => (window.location.href = "/cuenta/entrar?next=/tienda"))}
+            >
+              Salir
+            </Button>
+          </div>
         </div>
+
+        {quotaExceeded ? (
+          <div
+            role="alert"
+            className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+          >
+            <strong className="font-semibold">Catálogo temporalmente no disponible.</strong> Se alcanzó la cuota diaria de
+            lecturas de Firestore (plan gratuito). Vuelve a intentar mañana o revisa el uso en{" "}
+            <a className="font-semibold underline" href="https://console.firebase.google.com/" target="_blank" rel="noreferrer">
+              Firebase Console
+            </a>
+            . Los pedidos de tu cuenta siguen visibles en Mis pedidos.
+          </div>
+        ) : null}
+
+        {catalogSource === "syscom" && products.length > 0 ? (
+          <p className="mt-4 text-xs text-neutral-500 dark:text-neutral-400">
+            Catálogo desde Syscom (misma configuración que tu sync). Firestore en pausa por cuota; precios al día vía API.
+          </p>
+        ) : null}
 
         <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -190,9 +231,54 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
           </div>
         </div>
 
-        <section id="mis-pedidos" className="mt-10 scroll-mt-24 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-neutral-950">Mis pedidos</h2>
-          <p className="mt-1 text-sm text-neutral-600">
+        {subcategories.length > 0 ? (
+          <div className="mt-8">
+            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">Subcategoría</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedSubId(null)}
+                className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                  selectedSubId === null
+                    ? "bg-brand-500 text-white shadow-glow"
+                    : "bg-white text-neutral-700 ring-1 ring-neutral-200 hover:bg-neutral-50 dark:bg-neutral-900 dark:text-neutral-200 dark:ring-neutral-600 dark:hover:bg-neutral-800"
+                }`}
+              >
+                Todas ({products.length})
+              </button>
+              {subcategories.map((sub) => {
+                const n = products.filter((p) => p.syscomCategoryIds?.includes(sub.id)).length;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setSelectedSubId(sub.id)}
+                    className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                      selectedSubId === sub.id
+                        ? "bg-brand-500 text-white shadow-glow"
+                        : "bg-white text-neutral-700 ring-1 ring-neutral-200 hover:bg-neutral-50 dark:bg-neutral-900 dark:text-neutral-200 dark:ring-neutral-600 dark:hover:bg-neutral-800"
+                    }`}
+                  >
+                    {sub.name} ({n})
+                  </button>
+                );
+              })}
+            </div>
+            {selectedSubId && filteredProducts.length === 0 ? (
+              <p className="mt-3 text-sm text-amber-800 dark:text-amber-200">
+                No hay productos con esta subcategoría. Ejecuta{" "}
+                <code className="rounded bg-amber-100 px-1 dark:bg-amber-900/40">npm run syscom:sync</code> para actualizar categorías.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        <section
+          id="mis-pedidos"
+          className="mt-10 scroll-mt-24 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-700 dark:bg-neutral-900"
+        >
+          <h2 className="text-lg font-semibold text-neutral-950 dark:text-white">Mis pedidos</h2>
+          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
             Solo se listan pedidos de tu cuenta. El estado <strong className="font-medium text-neutral-800">Entregado</strong> corresponde
             al campo <strong className="font-medium text-neutral-800">delivered</strong> en Firestore (consola Firebase), cuando el servicio ya
             salió del taller.
@@ -204,18 +290,18 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_340px] lg:items-start">
           <div className="grid gap-5 sm:grid-cols-2">
-            {products.map((p) => (
+            {filteredProducts.map((p) => (
               <article
                 key={p.id}
-                className="flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm transition hover:shadow-md"
+                className="flex flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm transition hover:shadow-md dark:border-neutral-700 dark:bg-neutral-900"
               >
-                <div className="relative flex h-40 items-center justify-center bg-gradient-to-br from-brand-500/10 to-neutral-100">
+                <div className="relative flex h-40 items-center justify-center bg-gradient-to-br from-brand-500/10 to-neutral-100 dark:to-neutral-800">
                   <div className="relative h-28 w-28">
                     <Image src={p.imageSrc} alt="" fill className="object-contain" sizes="112px" />
                   </div>
                 </div>
                 <div className="flex flex-1 flex-col p-5">
-                  <h2 className="text-lg font-semibold text-neutral-950">{p.name}</h2>
+                  <h2 className="text-lg font-semibold text-neutral-950 dark:text-white">{p.name}</h2>
                   {p.brand ? (
                     <p className="mt-1 text-xs font-medium uppercase tracking-wide text-neutral-500">{p.brand}</p>
                   ) : null}
@@ -238,8 +324,8 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
             ))}
           </div>
 
-          <aside className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm lg:sticky lg:top-6">
-            <h2 className="text-lg font-semibold text-neutral-950">Resumen</h2>
+          <aside className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-700 dark:bg-neutral-900 lg:sticky lg:top-6">
+            <h2 className="text-lg font-semibold text-neutral-950 dark:text-white">Resumen</h2>
             {cart.length === 0 ? (
               <p className="mt-4 text-sm text-neutral-600">Tu carrito está vacío. Añade un producto.</p>
             ) : (

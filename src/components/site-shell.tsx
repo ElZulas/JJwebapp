@@ -6,18 +6,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { useAuth } from "@/components/auth/auth-context";
 import { AmbientBlobs } from "@/components/motion/ambient-blobs";
 import { SiteFooter } from "@/components/site-footer";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 type NavSection = { kind: "section"; key: string; id: string; label: string };
 type NavRoute = { kind: "route"; key: string; href: string; label: string };
 type NavItem = NavSection | NavRoute;
 
-const nav: NavItem[] = [
+const baseNav: NavItem[] = [
   { kind: "section", key: "inicio", id: "inicio", label: "Inicio" },
   { kind: "section", key: "services", id: "services", label: "Servicios" },
   { kind: "route", key: "tienda", href: "/tienda", label: "Tienda" },
-  { kind: "route", key: "cuenta", href: "/cuenta/entrar", label: "Entrar" },
   { kind: "section", key: "contacts", id: "contacts", label: "Contáctenos" },
 ];
 
@@ -30,11 +31,19 @@ function isRouteActive(item: NavRoute, pathname: string | null): boolean {
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { user } = useAuth();
   const [sectionActive, setSectionActive] = useState<string>("inicio");
+
+  const nav = useMemo<NavItem[]>(() => {
+    const cuenta: NavRoute = user?.emailVerified
+      ? { kind: "route", key: "cuenta", href: "/cuenta/perfil", label: "Perfil" }
+      : { kind: "route", key: "cuenta", href: "/cuenta/entrar", label: "Entrar" };
+    return [...baseNav.slice(0, 3), cuenta, ...baseNav.slice(3)];
+  }, [user?.emailVerified]);
 
   const sectionIds = useMemo(
     () => nav.filter((n): n is NavSection => n.kind === "section").map((n) => n.id),
-    [],
+    [nav],
   );
 
   useEffect(() => {
@@ -69,10 +78,10 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
         : sectionActive;
 
   return (
-    <div className="min-h-dvh w-full min-w-0 overflow-x-clip bg-neutral-50">
+    <div className="min-h-dvh w-full min-w-0 overflow-x-clip bg-neutral-50 dark:bg-neutral-950">
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-40 border-b border-neutral-200/70 bg-white/80 backdrop-blur lg:hidden">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+      <header className="sticky top-0 z-40 border-b border-neutral-200/70 bg-white/80 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/90 lg:hidden">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <Link href="/#inicio" className="flex items-center gap-3">
             <div className="relative h-10 w-36">
               <Image
@@ -85,23 +94,26 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
             </div>
           </Link>
 
-          <nav className="flex flex-wrap items-center justify-end gap-1">
-            {nav.map((item) => (
-              <Link
-                key={item.key}
-                href={item.kind === "section" ? `/#${item.id}` : item.href}
-                className={clsx(
-                  "rounded-lg px-3 py-2 text-sm font-semibold transition",
-                  (item.kind === "section" && highlighted === item.id) ||
-                    (item.kind === "route" && isRouteActive(item, pathname))
-                    ? "bg-brand-500 text-white shadow-glow"
-                    : "text-neutral-900/70 hover:bg-neutral-950/5",
-                )}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <ThemeToggle />
+            <nav className="flex flex-wrap items-center justify-end gap-1">
+              {nav.map((item) => (
+                <Link
+                  key={item.key}
+                  href={item.kind === "section" ? `/#${item.id}` : item.href}
+                  className={clsx(
+                    "rounded-lg px-3 py-2 text-sm font-semibold transition",
+                    (item.kind === "section" && highlighted === item.id) ||
+                      (item.kind === "route" && isRouteActive(item, pathname))
+                      ? "bg-brand-500 text-white shadow-glow"
+                      : "text-neutral-900/70 hover:bg-neutral-950/5 dark:text-neutral-200 dark:hover:bg-white/10",
+                  )}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+          </div>
         </div>
       </header>
 
@@ -121,6 +133,10 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                   />
                 </div>
               </Link>
+            </div>
+
+            <div className="px-6 pt-4">
+              <ThemeToggle className="w-full" />
             </div>
 
             <nav className="px-6 py-6">

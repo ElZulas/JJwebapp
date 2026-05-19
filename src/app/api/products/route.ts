@@ -6,8 +6,8 @@ export const runtime = "nodejs";
 
 export async function GET() {
   try {
-    const products = await loadShopProducts();
-    return NextResponse.json({ ok: true, products });
+    const { products, quotaExceeded } = await loadShopProducts();
+    return NextResponse.json({ ok: true, products, quotaExceeded: quotaExceeded === true });
   } catch (e) {
     console.error("[api/products]", e);
     return NextResponse.json({ ok: false, error: "server_error" }, { status: 500 });

@@ -1,7 +1,10 @@
 import type { Firestore } from "firebase-admin/firestore";
 import * as admin from "firebase-admin";
 
-import { fetchActiveProductById, syncDemoProductsIfNeeded } from "./catalog-firestore";
+import { isSyscomConfigured } from "@/lib/syscom/config";
+
+import { syncDemoProductsIfNeeded } from "./catalog-firestore";
+import { resolveProductForOrder } from "./resolve-product";
 import type { CreateOrderBodyInput } from "./order-schema";
 import type { OrderLineSnapshot, OrderStatus } from "./order-types";
 
@@ -28,13 +31,15 @@ export async function createOrderFromLines(
   userId: string,
   options?: { buyerEmail?: string | null },
 ): Promise<CreateOrderResult> {
-  await syncDemoProductsIfNeeded(db);
+  if (!isSyscomConfigured()) {
+    await syncDemoProductsIfNeeded(db);
+  }
 
   const merged = mergeQuantities(body.lines);
   const snapshots: OrderLineSnapshot[] = [];
 
   for (const [productId, qty] of merged) {
-    const product = await fetchActiveProductById(db, productId);
+    const product = await resolveProductForOrder(db, productId);
     if (!product) {
       return { ok: false, error: "unknown_product", productId };
     }

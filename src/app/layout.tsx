@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 
 import { AuthProvider } from "@/components/auth/auth-context";
 import { FirebaseAnalyticsInit } from "@/components/firebase-analytics";
+import { ThemeProvider } from "@/components/theme/theme-provider";
 
 import "./globals.css";
 
@@ -24,10 +25,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-MX">
+    <html lang="es-MX" suppressHydrationWarning>
       <body className={`${inter.variable} font-sans overflow-x-clip`}>
         <FirebaseAnalyticsInit />
-        <AuthProvider>{children}</AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </ThemeProvider>
       </body>
 
     </html>

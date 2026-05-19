@@ -1,4 +1,4 @@
-import type { DocumentData, Firestore } from "firebase-admin/firestore";
+import type { DocumentData, Firestore, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import * as admin from "firebase-admin";
 
 import { DEMO_CATALOG } from "./demo-catalog";
@@ -54,6 +54,9 @@ function docToProduct(docId: string, data: DocumentData): ShopProduct | null {
   const brand = typeof data.syscomMarca === "string" ? data.syscomMarca : typeof data.marca === "string" ? data.marca : undefined;
   const stock = typeof data.stock === "number" ? data.stock : undefined;
   const source = data.source === "syscom" ? "syscom" : data.demo === true ? "demo" : undefined;
+  const syscomCategoryIds = Array.isArray(data.syscomCategoryIds)
+    ? data.syscomCategoryIds.map(String).filter(Boolean)
+    : undefined;
 
   return {
     id: docId,
@@ -67,6 +70,7 @@ function docToProduct(docId: string, data: DocumentData): ShopProduct | null {
     brand,
     stock,
     source,
+    syscomCategoryIds,
   };
 }
 
@@ -80,15 +84,43 @@ export async function fetchActiveProductById(db: Firestore, productId: string): 
   return p?.active ? p : null;
 }
 
-export async function listActiveProducts(db: Firestore): Promise<ShopProduct[]> {
-  const snap = await db.collection("products").get();
+function shopCatalogMax(): number {
+  const n = Number.parseInt(process.env.SHOP_CATALOG_MAX ?? "300", 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 1000) : 300;
+}
+
+function mapProductSnapshot(docs: QueryDocumentSnapshot<DocumentData>[]): ShopProduct[] {
   const out: ShopProduct[] = [];
-  for (const doc of snap.docs) {
+  for (const doc of docs) {
     const p = docToProduct(doc.id, doc.data());
     if (p?.active) out.push(p);
   }
   out.sort((a, b) => a.sortOrder - b.sortOrder);
   return out;
+}
+
+/** Consulta acotada (no lee toda la colección). Requiere índice compuesto en Firestore. */
+export async function listActiveProducts(db: Firestore): Promise<ShopProduct[]> {
+  const max = shopCatalogMax();
+  const col = db.collection("products");
+
+  try {
+    const snap = await col
+      .where("active", "==", true)
+      .where("source", "==", "syscom")
+      .orderBy("sortOrder")
+      .limit(max)
+      .get();
+    return mapProductSnapshot(snap.docs);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg.includes("index") || msg.includes("FAILED_PRECONDITION")) {
+      console.warn("[listActiveProducts] índice compuesto pendiente; consulta sin orderBy");
+      const snap = await col.where("active", "==", true).where("source", "==", "syscom").limit(max).get();
+      return mapProductSnapshot(snap.docs);
+    }
+    throw e;
+  }
 }
 
 /** Si no hay Firestore (sin credenciales), mostramos el catálogo estático. */

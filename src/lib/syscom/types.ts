@@ -5,6 +5,11 @@ export type SyscomPrecios = {
   precio_descuentos?: string | number;
 };
 
+export type SyscomProductCategoryRef = {
+  id: string | number;
+  nombre?: string;
+};
+
 export type SyscomProductListItem = {
   producto_id: string | number;
   modelo?: string;
@@ -15,6 +20,7 @@ export type SyscomProductListItem = {
   link?: string;
   descripcion?: string;
   precios?: SyscomPrecios;
+  categorías?: SyscomProductCategoryRef[];
   imagenes?: { orden?: number; url?: string }[];
 };
 
@@ -29,6 +35,19 @@ export type SyscomCategory = {
   id: string;
   nombre: string;
   nivel?: number;
+};
+
+export type SyscomSubcategory = {
+  id: string;
+  nombre: string;
+  nivel?: string | number;
+};
+
+export type SyscomCategoryDetail = {
+  id: string;
+  nombre: string;
+  nivel?: string | number;
+  subcategorías?: SyscomSubcategory[];
 };
 
 export type SyscomTokenResponse = {

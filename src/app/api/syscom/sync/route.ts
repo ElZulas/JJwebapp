@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { revalidateShopProductsCache } from "@/lib/shop/load-products";
 import { syscomSyncSecret } from "@/lib/syscom/config";
 import { syncSyscomCatalogToFirestore } from "@/lib/syscom/sync-catalog";
 
@@ -74,6 +75,8 @@ export async function POST(req: Request) {
   if (!result.ok) {
     return NextResponse.json(result, { status: 400 });
   }
+
+  await revalidateShopProductsCache();
 
   return NextResponse.json(result);
 }

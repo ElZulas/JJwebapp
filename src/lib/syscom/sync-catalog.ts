@@ -107,7 +107,6 @@ export async function syncSyscomCatalogToFirestore(
     const p = products[i];
     const docId = syscomProductDocId(p.producto_id);
     const ref = db.collection("products").doc(docId);
-    const existing = await ref.get();
     const fields = mapSyscomToFirestoreFields(p, 100 + i, ts);
 
     if (!fields.priceMxn || !fields.name) {
@@ -115,10 +114,10 @@ export async function syncSyscomCatalogToFirestore(
       continue;
     }
 
+    // merge sin .get() previo: ahorra 1 lectura por producto (~180 lecturas por sync).
     batch.set(ref, { ...fields, demo: false }, { merge: true });
     productIds.push(docId);
-    if (existing.exists) updated++;
-    else imported++;
+    updated++;
     ops++;
 
     if (ops >= 400) {

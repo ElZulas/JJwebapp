@@ -1,6 +1,11 @@
 import { syscomImageBase, syscomPriceMargin } from "./config";
 import { syscomFetch, sleep } from "./http";
-import type { SyscomCategory, SyscomProductListItem, SyscomProductSearchResponse } from "./types";
+import type {
+  SyscomCategory,
+  SyscomCategoryDetail,
+  SyscomProductListItem,
+  SyscomProductSearchResponse,
+} from "./types";
 
 export function resolveSyscomImageUrl(raw: string | undefined | null): string {
   const v = raw?.trim();
@@ -38,6 +43,7 @@ export type SyscomFirestoreProduct = {
   syscomProductId: string;
   syscomModelo: string | null;
   syscomMarca: string | null;
+  syscomCategoryIds: string[];
   syscomLink: string | null;
   syscomPriceListMxn: number;
   stock: number;
@@ -50,6 +56,9 @@ export function mapSyscomToFirestoreFields(
   syncedAt: unknown,
 ): SyscomFirestoreProduct {
   const productoId = String(p.producto_id);
+  const syscomCategoryIds = Array.isArray(p.categorías)
+    ? p.categorías.map((c) => String(c.id)).filter(Boolean)
+    : [];
   const listMxn = syscomListPriceMxn(p.precios);
   const image =
     p.img_portada?.trim() ||
@@ -68,6 +77,7 @@ export function mapSyscomToFirestoreFields(
     syscomProductId: productoId,
     syscomModelo: p.modelo?.trim() ?? null,
     syscomMarca: p.marca?.trim() ?? null,
+    syscomCategoryIds,
     syscomLink: p.link?.trim() ?? null,
     syscomPriceListMxn: listMxn,
     stock: typeof p.total_existencia === "number" ? p.total_existencia : 0,
@@ -78,6 +88,10 @@ export function mapSyscomToFirestoreFields(
 export async function syscomListCategories(): Promise<SyscomCategory[]> {
   const data = await syscomFetch<SyscomCategory[]>("/categorias");
   return Array.isArray(data) ? data : [];
+}
+
+export async function syscomGetCategory(categoryId: string): Promise<SyscomCategoryDetail> {
+  return syscomFetch<SyscomCategoryDetail>(`/categorias/${encodeURIComponent(categoryId)}`);
 }
 
 export async function syscomGetProduct(productoId: string): Promise<SyscomProductListItem> {

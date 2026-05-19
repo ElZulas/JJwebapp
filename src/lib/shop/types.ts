@@ -12,4 +12,11 @@ export type ShopProduct = {
   brand?: string;
   stock?: number;
   source?: "demo" | "syscom";
+  /** IDs de categoría/subcategoría Syscom para filtros */
+  syscomCategoryIds?: string[];
+};
+
+export type ShopSubcategory = {
+  id: string;
+  name: string;
 };

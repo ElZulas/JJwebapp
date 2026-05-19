@@ -16,8 +16,17 @@ export type OrderListItem = {
   cancelRequested: boolean;
 };
 
+function ordersListLimit(): number {
+  const n = Number.parseInt(process.env.SHOP_ORDERS_LIST_MAX ?? "40", 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 100) : 40;
+}
+
 export async function listOrdersForUser(db: Firestore, userId: string): Promise<OrderListItem[]> {
-  const snap = await db.collection("orders").where("userId", "==", userId).get();
+  const snap = await db
+    .collection("orders")
+    .where("userId", "==", userId)
+    .limit(ordersListLimit())
+    .get();
   const rows: OrderListItem[] = [];
 
   for (const doc of snap.docs) {
@@ -36,8 +45,7 @@ export async function listOrdersForUser(db: Firestore, userId: string): Promise<
       customerEmail: typeof d.customerEmail === "string" && d.customerEmail.trim() ? d.customerEmail.trim() : null,
       paid,
       delivered,
-      deliveredAtMs:
-        typeof d.deliveredAt?.toMillis === "function" ? d.deliveredAt.toMillis() : null,
+      deliveredAtMs: typeof d.deliveredAt?.toMillis === "function" ? d.deliveredAt.toMillis() : null,
       cancelled: orderIsCancelled(d),
       cancelRequested: orderHasCancelRequest(d),
     });
