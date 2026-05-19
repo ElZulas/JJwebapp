@@ -13,9 +13,9 @@ export async function ShopTeaser() {
       <Container>
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">Tienda en línea (demo)</h2>
+            <h2 className="text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">Tienda en línea</h2>
             <p className="mt-2 max-w-xl text-neutral-600">
-              Servicios y refacciones de ejemplo. Catálogo respaldado en Firestore; pronto pagos con PayPal.
+              Videovigilancia y equipos Syscom. Compra con PayPal o tarjeta y revisa tus pedidos en tu cuenta.
             </p>
           </div>
           <Button href="/tienda" variant="ghost" className="ring-1 ring-neutral-200">

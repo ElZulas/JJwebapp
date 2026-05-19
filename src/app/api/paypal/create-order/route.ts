@@ -54,6 +54,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
     }
 
+    if (d.status === "cancelled") {
+      return NextResponse.json({ ok: false, error: "order_cancelled" }, { status: 409 });
+    }
     if (d.status === "paid" || d.status === "delivered" || orderIsDelivered(d)) {
       return NextResponse.json({ ok: false, error: "already_paid" }, { status: 409 });
     }

@@ -12,6 +12,7 @@ export function paypalStartError(res: Response, data: CreateOrderResponse): stri
     return "PayPal no está configurado en el servidor.";
   }
   if (data.error === "already_paid") return "Este pedido ya está pagado.";
+  if (data.error === "order_cancelled") return "Este pedido fue cancelado.";
   if (data.error === "email_not_verified") return "Confirma tu correo antes de pagar.";
   if (data.error === "forbidden") return "Este pedido no pertenece a tu cuenta.";
   if (res.status === 401) return "Sesión inválida. Vuelve a entrar.";

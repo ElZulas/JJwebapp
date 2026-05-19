@@ -1,6 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 
-import { orderIsDelivered, orderIsPaid } from "./order-flags";
+import { orderHasCancelRequest, orderIsCancelled, orderIsDelivered, orderIsPaid } from "./order-flags";
 
 export type OrderListItem = {
   id: string;
@@ -12,6 +12,8 @@ export type OrderListItem = {
   paid: boolean;
   delivered: boolean;
   deliveredAtMs: number | null;
+  cancelled: boolean;
+  cancelRequested: boolean;
 };
 
 export async function listOrdersForUser(db: Firestore, userId: string): Promise<OrderListItem[]> {
@@ -36,6 +38,8 @@ export async function listOrdersForUser(db: Firestore, userId: string): Promise<
       delivered,
       deliveredAtMs:
         typeof d.deliveredAt?.toMillis === "function" ? d.deliveredAt.toMillis() : null,
+      cancelled: orderIsCancelled(d),
+      cancelRequested: orderHasCancelRequest(d),
     });
   }
 

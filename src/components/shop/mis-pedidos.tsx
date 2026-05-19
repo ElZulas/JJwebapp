@@ -19,6 +19,8 @@ type Row = {
   paid: boolean;
   delivered: boolean;
   deliveredAtMs: number | null;
+  cancelled: boolean;
+  cancelRequested: boolean;
 };
 
 type OrderLine = {
@@ -37,8 +39,14 @@ type OrderDetail = {
 };
 
 function badgeForRow(r: Row): { label: string; className: string } {
+  if (r.cancelled) {
+    return { label: "Cancelado", className: "bg-neutral-200 text-neutral-700" };
+  }
   if (r.delivered) {
     return { label: "Entregado", className: "bg-sky-100 text-sky-950" };
+  }
+  if (r.cancelRequested && r.paid) {
+    return { label: "Cancelación en revisión", className: "bg-orange-100 text-orange-950" };
   }
   if (r.paid) {
     return { label: "Pagado", className: "bg-emerald-100 text-emerald-900" };
@@ -47,6 +55,13 @@ function badgeForRow(r: Row): { label: string; className: string } {
     return { label: "Pendiente de pago", className: "bg-amber-100 text-amber-900" };
   }
   return { label: r.status, className: "bg-neutral-200 text-neutral-800" };
+}
+
+function cancelErrorMessage(error: string): string {
+  if (error === "cannot_cancel_delivered") return "Este pedido ya fue entregado y no se puede cancelar aquí.";
+  if (error === "order_not_found") return "El pedido ya no existe.";
+  if (error === "forbidden") return "Este pedido no es de tu cuenta.";
+  return "No se pudo procesar la solicitud.";
 }
 
 export function MisPedidos() {
@@ -61,6 +76,7 @@ export function MisPedidos() {
   const [paypalBusy, setPaypalBusy] = useState(false);
   const [payMsg, setPayMsg] = useState<string | null>(null);
   const [paySuccess, setPaySuccess] = useState<string | null>(null);
+  const [cancelBusyId, setCancelBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -99,12 +115,53 @@ export function MisPedidos() {
   }, [authLoading, user, load]);
 
   const pendingIds = useMemo(
-    () => (rows ?? []).filter((r) => !r.paid && r.status === "awaiting_payment").map((r) => r.id),
+    () =>
+      (rows ?? [])
+        .filter((r) => !r.paid && !r.cancelled && r.status === "awaiting_payment")
+        .map((r) => r.id),
     [rows],
   );
   const pendingTotal = useMemo(
-    () => (rows ?? []).filter((r) => !r.paid && r.status === "awaiting_payment").reduce((a, r) => a + r.subtotalMxn, 0),
+    () =>
+      (rows ?? [])
+        .filter((r) => !r.paid && !r.cancelled && r.status === "awaiting_payment")
+        .reduce((a, r) => a + r.subtotalMxn, 0),
     [rows],
+  );
+
+  const cancelOrder = useCallback(
+    async (orderId: string, paid: boolean) => {
+      const label = paid ? "cancelación y reembolso" : "cancelación del pedido";
+      const ok = window.confirm(
+        paid
+          ? "¿Solicitar cancelación y devolución? El taller revisará tu pedido pagado; el reembolso puede tardar unos días hábiles."
+          : "¿Cancelar este pedido? No se ha pagado; se cancelará de inmediato.",
+      );
+      if (!ok) return;
+
+      setPayMsg(null);
+      setPaySuccess(null);
+      setCancelBusyId(orderId);
+      try {
+        const token = await getIdToken();
+        if (!token) throw new Error("Sesión expirada.");
+        const res = await fetch(`/api/shop/orders/${encodeURIComponent(orderId)}/cancel`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = (await res.json()) as { ok?: boolean; error?: string; message?: string; mode?: string };
+        if (!res.ok || !data.ok) {
+          throw new Error(cancelErrorMessage(data.error ?? ""));
+        }
+        setPaySuccess(data.message ?? (paid ? "Solicitud de cancelación registrada." : "Pedido cancelado."));
+        void load();
+      } catch (e) {
+        setPayMsg(e instanceof Error ? e.message : `No se pudo completar la ${label}.`);
+      } finally {
+        setCancelBusyId(null);
+      }
+    },
+    [getIdToken, load],
   );
 
   const toggleDetail = useCallback(
@@ -245,7 +302,10 @@ export function MisPedidos() {
 
       <div className="space-y-3">
         {rows.map((r) => {
-          const canPay = !r.paid && r.status === "awaiting_payment";
+          const canPay = !r.paid && !r.cancelled && r.status === "awaiting_payment";
+          const canCancelUnpaid = canPay;
+          const canRequestRefund = r.paid && !r.delivered && !r.cancelRequested;
+          const showPaidCancelHint = r.paid && !r.delivered && r.cancelRequested;
           const open = expandedId === r.id;
           const badge = badgeForRow(r);
           return (
@@ -292,7 +352,7 @@ export function MisPedidos() {
                   {canPay ? (
                     <div className="w-full min-w-[200px] max-w-[220px] sm:w-auto">
                       <PayPalCheckoutButtons
-                        disabled={paypalBusy}
+                        disabled={paypalBusy || cancelBusyId !== null}
                         getIdToken={getIdToken}
                         createPaypalOrder={(fetchToken) => createPaypalOrderForOne(r.id, fetchToken)}
                         onBusyChange={setPaypalBusy}
@@ -300,6 +360,28 @@ export function MisPedidos() {
                         onPaid={handlePaid}
                       />
                     </div>
+                  ) : null}
+                  {canCancelUnpaid ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="!text-red-700 ring-1 ring-red-200"
+                      disabled={cancelBusyId !== null || paypalBusy}
+                      onClick={() => void cancelOrder(r.id, false)}
+                    >
+                      {cancelBusyId === r.id ? "Cancelando…" : "Cancelar pedido"}
+                    </Button>
+                  ) : null}
+                  {canRequestRefund ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="!text-orange-800 ring-1 ring-orange-200"
+                      disabled={cancelBusyId !== null}
+                      onClick={() => void cancelOrder(r.id, true)}
+                    >
+                      {cancelBusyId === r.id ? "Enviando…" : "Solicitar cancelación"}
+                    </Button>
                   ) : null}
                 </div>
               </div>
@@ -311,6 +393,12 @@ export function MisPedidos() {
                     <p className="text-red-600">{detailErr}</p>
                   ) : detail ? (
                     <>
+                      {showPaidCancelHint ? (
+                        <p className="mb-3 rounded-lg bg-orange-50 px-3 py-2 text-orange-950">
+                          Solicitud de cancelación en revisión. El taller gestionará la devolución; el reembolso puede
+                          tardar unos días hábiles.
+                        </p>
+                      ) : null}
                       {detail.customerEmail ? (
                         <p className="mb-2 text-neutral-700">
                           Cliente / correo: <span className="font-semibold">{detail.customerEmail}</span>

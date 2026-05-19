@@ -23,9 +23,19 @@ export function orderIsDelivered(data: {
   return data.status === "delivered";
 }
 
+/** Pedido cancelado antes de pagar (o marcado así en Firestore). */
+export function orderIsCancelled(data: { status?: unknown }): boolean {
+  return data.status === "cancelled";
+}
+
 /** Cobro registrado: captura PayPal y estado de pago (no “solo entregado”). */
 export function orderIsPaid(data: { paypal?: OrderDocPaypal; status?: unknown }): boolean {
+  if (orderIsCancelled(data)) return false;
   if (!orderHasPaidCapture(data)) return false;
   const st = data.status;
   return st === "paid" || st === "delivered";
+}
+
+export function orderHasCancelRequest(data: { cancelRequestedAt?: unknown }): boolean {
+  return Boolean(data.cancelRequestedAt);
 }

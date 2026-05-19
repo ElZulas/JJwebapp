@@ -61,6 +61,9 @@ export async function POST(req: Request) {
       if (!owner || owner !== uid) {
         return NextResponse.json({ ok: false, error: "forbidden", orderId: id }, { status: 403 });
       }
+      if (d.status === "cancelled") {
+        return NextResponse.json({ ok: false, error: "order_cancelled", orderId: id }, { status: 409 });
+      }
       if (d.status === "paid") {
         return NextResponse.json({ ok: false, error: "already_paid", orderId: id }, { status: 409 });
       }

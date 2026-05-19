@@ -178,12 +178,9 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
               Videovigilancia y más
             </h1>
             <p className="mt-3 max-w-2xl text-pretty text-neutral-600">
-              Catálogo y pedidos en <strong className="font-semibold text-neutral-800">Firestore</strong> (
-              <code className="rounded bg-neutral-200/80 px-1.5 py-0.5 text-sm">products</code>,{" "}
-              <code className="rounded bg-neutral-200/80 px-1.5 py-0.5 text-sm">orders</code>). Los precios se validan en el servidor al
-              crear el pedido desde el carrito al pagar; al confirmar en la ventana de PayPal el pedido queda{" "}
-              <strong className="font-semibold text-neutral-800">pagado</strong> automáticamente (sandbox o live según{" "}
-              <code className="text-xs">PAYPAL_ENV</code>).
+              Catálogo Syscom con precios actualizados. Paga con PayPal o tarjeta; en{" "}
+              <strong className="font-semibold text-neutral-800">Mis pedidos</strong> puedes cancelar si aún no pagaste o
+              solicitar cancelación y devolución si ya pagaste.
             </p>
           </div>
           <div className="rounded-2xl border border-neutral-200 bg-white px-5 py-4 shadow-sm">
