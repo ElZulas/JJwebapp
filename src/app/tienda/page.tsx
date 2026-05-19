@@ -4,7 +4,7 @@ import { loadShopProducts } from "@/lib/shop/load-products";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Tienda demo",
+  title: "Tienda en línea",
 };
 
 export default async function TiendaPage() {

@@ -5,6 +5,8 @@ import { DEMO_CATALOG } from "./demo-catalog";
 import type { ShopProduct } from "./types";
 
 export async function syncDemoProductsIfNeeded(db: Firestore): Promise<void> {
+  if (process.env.SYSCOM_CLIENT_ID?.trim()) return;
+
   const snap = await db.collection("products").limit(1).get();
   if (!snap.empty) return;
 
@@ -30,7 +32,15 @@ export async function syncDemoProductsIfNeeded(db: Firestore): Promise<void> {
   await batch.commit();
 }
 
+function isDemoProductData(data: DocumentData): boolean {
+  if (data.demo === true) return true;
+  if (data.source === "syscom") return false;
+  const sku = typeof data.sku === "string" ? data.sku : "";
+  return DEMO_CATALOG.some((p) => p.sku === sku);
+}
+
 function docToProduct(docId: string, data: DocumentData): ShopProduct | null {
+  if (isDemoProductData(data)) return null;
   const sku = typeof data.sku === "string" ? data.sku : docId;
   const name = typeof data.name === "string" ? data.name : null;
   const description = typeof data.description === "string" ? data.description : "";
@@ -41,6 +51,10 @@ function docToProduct(docId: string, data: DocumentData): ShopProduct | null {
 
   if (!name || !Number.isFinite(priceMxn)) return null;
 
+  const brand = typeof data.syscomMarca === "string" ? data.syscomMarca : typeof data.marca === "string" ? data.marca : undefined;
+  const stock = typeof data.stock === "number" ? data.stock : undefined;
+  const source = data.source === "syscom" ? "syscom" : data.demo === true ? "demo" : undefined;
+
   return {
     id: docId,
     sku,
@@ -50,6 +64,9 @@ function docToProduct(docId: string, data: DocumentData): ShopProduct | null {
     imageSrc,
     sortOrder,
     active,
+    brand,
+    stock,
+    source,
   };
 }
 

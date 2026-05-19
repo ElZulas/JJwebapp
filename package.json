@@ -11,6 +11,9 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "shop:backfill-delivered": "tsx -- scripts/backfill-order-delivered.ts",
+    "syscom:health": "tsx -- scripts/sync-syscom-catalog.ts health",
+    "syscom:sync": "tsx -- scripts/sync-syscom-catalog.ts",
+    "shop:remove-demo": "tsx -- scripts/remove-demo-products.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

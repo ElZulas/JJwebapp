@@ -5,8 +5,11 @@ export type ShopProduct = {
   description: string;
   /** Pesos mexicanos (entero) */
   priceMxn: number;
-  /** Ruta bajo /public */
+  /** Ruta bajo /public o URL externa (Syscom) */
   imageSrc: string;
   sortOrder: number;
   active: boolean;
+  brand?: string;
+  stock?: number;
+  source?: "demo" | "syscom";
 };

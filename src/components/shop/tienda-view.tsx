@@ -173,9 +173,9 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
 
         <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">Demo</p>
+            <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">Tienda</p>
             <h1 className="mt-2 text-balance text-3xl font-semibold tracking-tight text-neutral-950 sm:text-4xl">
-              Tienda en línea
+              Videovigilancia y más
             </h1>
             <p className="mt-3 max-w-2xl text-pretty text-neutral-600">
               Catálogo y pedidos en <strong className="font-semibold text-neutral-800">Firestore</strong> (
@@ -219,9 +219,19 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
                 </div>
                 <div className="flex flex-1 flex-col p-5">
                   <h2 className="text-lg font-semibold text-neutral-950">{p.name}</h2>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-neutral-600">{p.description}</p>
+                  {p.brand ? (
+                    <p className="mt-1 text-xs font-medium uppercase tracking-wide text-neutral-500">{p.brand}</p>
+                  ) : null}
+                  <p className="mt-2 flex-1 line-clamp-3 text-sm leading-relaxed text-neutral-600">
+                    {p.description || "Producto del catálogo JJ Hermanos."}
+                  </p>
                   <div className="mt-4 flex items-center justify-between gap-3">
-                    <span className="text-lg font-bold text-brand-600">{formatPriceMxn(p.priceMxn)}</span>
+                    <div>
+                      <span className="text-lg font-bold text-brand-600">{formatPriceMxn(p.priceMxn)}</span>
+                      {typeof p.stock === "number" ? (
+                        <p className="text-xs text-neutral-500">{p.stock > 0 ? `${p.stock} en existencia` : "Sin stock"}</p>
+                      ) : null}
+                    </div>
                     <Button type="button" variant="ghost" className="!text-brand-700 ring-1 ring-brand-500/25" onClick={() => addOne(p)}>
                       Añadir
                     </Button>
@@ -234,7 +244,7 @@ export function TiendaView({ products }: { products: ShopProduct[] }) {
           <aside className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm lg:sticky lg:top-6">
             <h2 className="text-lg font-semibold text-neutral-950">Resumen</h2>
             {cart.length === 0 ? (
-              <p className="mt-4 text-sm text-neutral-600">Tu carrito está vacío. Añade un servicio demo.</p>
+              <p className="mt-4 text-sm text-neutral-600">Tu carrito está vacío. Añade un producto.</p>
             ) : (
               <ul className="mt-4 space-y-3 text-sm">
                 {cart.map((line) => (
