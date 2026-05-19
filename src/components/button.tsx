@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import Link from "next/link";
+import type { ComponentProps } from "react";
 
 type Variant = "primary" | "secondary" | "ghost";
 
@@ -12,29 +13,40 @@ const styles: Record<Variant, string> = {
     "inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-neutral-900/80 transition hover:bg-neutral-950/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950/25",
 };
 
-export function Button({
-  href,
-  className,
-  variant = "primary",
-  type,
-  children,
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  href?: string;
+type ButtonBase = {
+  className?: string;
   variant?: Variant;
-}) {
+  children?: React.ReactNode;
+};
+
+type ButtonAsLink = ButtonBase & {
+  href: string;
+} & Omit<ComponentProps<typeof Link>, "href" | "className" | "children">;
+
+type ButtonAsButton = ButtonBase &
+  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    href?: undefined;
+  };
+
+export type ButtonProps = ButtonAsLink | ButtonAsButton;
+
+export function Button({ href, className, variant = "primary", children, ...props }: ButtonProps) {
   const cls = clsx(styles[variant], className);
 
   if (href) {
+    const linkProps = props as Omit<ComponentProps<typeof Link>, "href" | "className" | "children">;
     return (
-      <Link className={cls} href={href} {...props}>
+      <Link className={cls} href={href} {...linkProps}>
         {children}
       </Link>
     );
   }
 
+  const buttonProps = props as React.ButtonHTMLAttributes<HTMLButtonElement>;
+  const { type, ...rest } = buttonProps;
+
   return (
-    <button className={cls} type={type ?? "button"} {...props}>
+    <button className={cls} type={type ?? "button"} {...rest}>
       {children}
     </button>
   );
