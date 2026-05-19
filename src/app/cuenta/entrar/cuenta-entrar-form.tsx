@@ -3,7 +3,7 @@
 import { sendEmailVerification } from "firebase/auth";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth/auth-context";
 import { Button } from "@/components/button";
@@ -24,6 +24,11 @@ export function CuentaEntrarForm() {
 
   const goNextVerified = useCallback(() => router.replace(next), [router, next]);
   const goVerify = useCallback(() => router.replace(`/cuenta/verificar?next=${encodeURIComponent(next)}`), [router, next]);
+
+  useEffect(() => {
+    if (loading || !user?.emailVerified) return;
+    goNextVerified();
+  }, [loading, user, goNextVerified]);
 
   const onSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -81,7 +86,7 @@ export function CuentaEntrarForm() {
         <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-8 text-center shadow-sm">
           <p className="font-semibold text-amber-950">Correo sin confirmar</p>
           <p className="mt-2 text-sm text-amber-900">{user.email}</p>
-          <Button type="button" className="mt-6 w-full" variant="primary" href={`/cuenta/verificar?next=${encodeURIComponent(next)}`}>
+          <Button className="mt-6 w-full" variant="primary" href={`/cuenta/verificar?next=${encodeURIComponent(next)}`}>
             Verificar correo
           </Button>
         </div>
@@ -91,8 +96,9 @@ export function CuentaEntrarForm() {
       <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center shadow-sm">
         <p className="font-semibold text-neutral-900">Ya iniciaste sesión</p>
         <p className="mt-2 text-sm text-neutral-600">{user.email}</p>
-        <Button type="button" className="mt-6 w-full" variant="primary" href={next}>
-          Ir a la tienda
+        <p className="mt-4 text-sm text-neutral-500">Redirigiendo a la tienda…</p>
+        <Button className="mt-4 w-full" variant="primary" href={next}>
+          Ir a la tienda ahora
         </Button>
       </div>
     );

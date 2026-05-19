@@ -16,6 +16,8 @@ export function Button({
   href,
   className,
   variant = "primary",
+  type,
+  children,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   href?: string;
@@ -23,17 +25,17 @@ export function Button({
 }) {
   const cls = clsx(styles[variant], className);
 
-  if ("type" in props && props.type) {
-    return <button className={cls} {...props} />;
-  }
-
   if (href) {
     return (
-      <Link className={cls} href={href}>
-        {props.children}
+      <Link className={cls} href={href} {...props}>
+        {children}
       </Link>
     );
   }
 
-  return <button className={cls} {...props} />;
+  return (
+    <button className={cls} type={type ?? "button"} {...props}>
+      {children}
+    </button>
+  );
 }
