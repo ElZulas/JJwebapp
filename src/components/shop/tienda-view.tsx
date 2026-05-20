@@ -280,8 +280,8 @@ export function TiendaView({
           <h2 className="text-lg font-semibold text-neutral-950 dark:text-white">Mis pedidos</h2>
           <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
             Solo se listan pedidos de tu cuenta. El estado <strong className="font-medium text-neutral-800">Entregado</strong> corresponde
-            al campo <strong className="font-medium text-neutral-800">delivered</strong> en Firestore (consola Firebase), cuando el servicio ya
-            salió del taller.
+            el campo <strong className="font-medium text-neutral-800">delivered</strong> en consola o la API de taller (ver documentación),
+            cuando el servicio ya salió del taller.
           </p>
           <div className="mt-4">
             <MisPedidos />

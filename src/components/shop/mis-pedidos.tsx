@@ -6,6 +6,7 @@ import { Button } from "@/components/button";
 import { PayPalCheckoutButtons } from "@/components/shop/paypal-checkout-buttons";
 import { requestPaypalOrderId } from "@/lib/paypal/create-order-client";
 import { formatPriceMxn } from "@/lib/shop/format-price";
+import { formatOrderLabel } from "@/lib/shop/order-id-format";
 
 import { useAuth } from "@/components/auth/auth-context";
 
@@ -312,7 +313,7 @@ export function MisPedidos() {
             <div key={r.id} className="overflow-hidden rounded-xl border border-neutral-200 bg-white text-sm">
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <div className="font-mono text-xs text-neutral-500">{r.id}</div>
+                  <div className="font-mono text-sm font-semibold text-brand-700">{formatOrderLabel(r.id)}</div>
                   {r.customerEmail ? (
                     <div className="mt-0.5 truncate text-xs text-neutral-600" title={r.customerEmail}>
                       Correo: <span className="font-medium text-neutral-800">{r.customerEmail}</span>

@@ -4,6 +4,7 @@ import * as admin from "firebase-admin";
 import { isSyscomConfigured } from "@/lib/syscom/config";
 
 import { syncDemoProductsIfNeeded } from "./catalog-firestore";
+import { allocateOrderId } from "./order-id";
 import { resolveProductForOrder } from "./resolve-product";
 import type { CreateOrderBodyInput } from "./order-schema";
 import type { OrderLineSnapshot, OrderStatus } from "./order-types";
@@ -65,8 +66,10 @@ export async function createOrderFromLines(
   const customerEmail =
     trimmedBuyer.length > 0 ? trimmedBuyer : trimmedBody.length > 0 ? trimmedBody : null;
 
-  const ref = db.collection("orders").doc();
+  const orderId = await allocateOrderId(db);
+  const ref = db.collection("orders").doc(orderId);
   await ref.set({
+    orderNumber: orderId,
     status,
     currency: "MXN",
     subtotalMxn,
@@ -84,5 +87,5 @@ export async function createOrderFromLines(
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   });
 
-  return { ok: true, orderId: ref.id, subtotalMxn, status };
+  return { ok: true, orderId, subtotalMxn, status };
 }

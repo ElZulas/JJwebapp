@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { orderMailPayloadFromDoc, queueAdminOrderEvent } from "@/lib/mail/order-emails";
 import { parseBatchIdFromCustomId } from "@/lib/paypal/checkout-batch";
 import { isPaypalConfigured } from "@/lib/paypal/config";
 import { paypalCaptureOrder } from "@/lib/paypal/rest";
@@ -88,6 +89,13 @@ export async function POST(req: Request) {
 
       await wb.commit();
 
+      for (const oid of orderIds) {
+        const snap = await db.collection("orders").doc(oid).get();
+        if (snap.exists) {
+          queueAdminOrderEvent("paid", orderMailPayloadFromDoc(oid, snap.data()!));
+        }
+      }
+
       return NextResponse.json({
         ok: true,
         batch: true,
@@ -136,6 +144,11 @@ export async function POST(req: Request) {
       "paypal.captureId": cap.captureId ?? null,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
+
+    const paidSnap = await ref.get();
+    if (paidSnap.exists) {
+      queueAdminOrderEvent("paid", orderMailPayloadFromDoc(ref.id, paidSnap.data()!));
+    }
 
     return NextResponse.json({
       ok: true,

@@ -32,3 +32,10 @@
 
 - **Pedidos antiguos** sin `customerEmail` en Firestore no recibirán el correo; revisar logs de la función si hace falta backfill manual del campo.
 - Next.js **no** detecta solo cambios hechos en la consola de Firestore; por eso el correo depende de esta función desplegada y activa.
+
+
+npm run shop:prepare-firestore
+
+
+npm run syscom:sync
+npm run shop:export-snapshot

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getDecodedUserFromRequest, getShopUidFromRequest } from "@/lib/auth/request-user";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { orderMailPayloadFromDoc, queueAdminOrderEvent } from "@/lib/mail/order-emails";
 import { cancelOrRequestRefund } from "@/lib/shop/cancel-order";
 
 export const runtime = "nodejs";
@@ -43,6 +44,12 @@ export async function POST(req: Request, context: RouteParams) {
               ? 409
               : 409;
       return NextResponse.json({ ok: false, error: result.error }, { status });
+    }
+
+    const orderSnap = await db.collection("orders").doc(orderId.trim()).get();
+    if (orderSnap.exists) {
+      const payload = orderMailPayloadFromDoc(orderId.trim(), orderSnap.data()!);
+      queueAdminOrderEvent(result.mode === "cancelled" ? "cancelled" : "refund_requested", payload);
     }
 
     if (result.mode === "cancelled") {

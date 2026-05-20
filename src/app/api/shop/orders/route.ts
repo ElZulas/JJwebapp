@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getDecodedUserFromRequest, getShopUidFromRequest } from "@/lib/auth/request-user";
 import { getAdminFirestore, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { orderMailPayloadFromDoc, queueAdminOrderEvent } from "@/lib/mail/order-emails";
 import { createOrderBodySchema } from "@/lib/shop/order-schema";
 import { createOrderFromLines } from "@/lib/shop/orders-service";
 
@@ -68,6 +69,11 @@ export async function POST(req: Request) {
         );
       }
       return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+
+    const orderSnap = await db.collection("orders").doc(result.orderId).get();
+    if (orderSnap.exists) {
+      queueAdminOrderEvent("created", orderMailPayloadFromDoc(result.orderId, orderSnap.data()!));
     }
 
     return NextResponse.json({
