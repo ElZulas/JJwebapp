@@ -6,7 +6,10 @@ Este proyecto migra la página a **Next.js + Tailwind** pensando en **deploy** (
 - Pagos **PayPal** + webhooks
 - Persistencia en **PostgreSQL en producción** (dev local con SQLite + Prisma)
 
-La versión estática vieja quedó respaldada en `legacy-static/`.
+La versión estática vieja quedó respaldada en `archivo/legacy-static/`.
+
+Documentación del proyecto: carpeta `docs/`.
+Material de archivo (sitio viejo, imágenes sin uso, Cloud Functions no usadas en producción): carpeta `archivo/`.
 
 ### Requisitos
 

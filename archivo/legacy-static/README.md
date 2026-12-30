@@ -13,3 +13,5 @@ Sitio estático (HTML/CSS/JS) recreado a partir de las capturas.
 - `script.js`
 - `assets/` (incluye `logo.png` y fondos)
 
+Este respaldo vive en `archivo/legacy-static/`.
+

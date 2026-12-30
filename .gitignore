@@ -13,6 +13,9 @@ out/
 .env.*
 !.env.example
 
+# Accesos para entrega interna; no versionar
+Datos.md
+
 # Logs
 *.log
 npm-debug.log*
@@ -47,8 +50,9 @@ serviceAccount*.json
 # Firebase emulator (si lo usas)
 .firebase/
 
-# Cloud Functions — salida de compilación TypeScript
-functions/lib/
+# Cloud Functions archivadas — salida de compilación TypeScript
+archivo/functions/lib/
+archivo/functions/node_modules/
 
 # Tests / cobertura (si añades Jest/Vitest)
 coverage/

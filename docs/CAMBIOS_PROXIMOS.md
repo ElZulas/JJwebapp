@@ -7,7 +7,8 @@
 
 ## Correo cuando el pedido queda entregado
 
-- Implementación: Cloud Function **`notifyOrderDelivered`** (`functions/src/index.ts`).
+- Implementación actual: Resend desde Next (`src/lib/mail/order-emails.ts` y `POST /api/admin/orders/[orderId]/deliver`).
+- Implementación anterior archivada: Cloud Function **`notifyOrderDelivered`** (`archivo/functions/src/index.ts`).
 - Se dispara al actualizar `orders/{orderId}` cuando el pedido **pasa a entregado** (`delivered: true`, o `status === 'delivered'` si se usa ese campo).
 - Envío vía **Resend** (HTML). Tras enviar bien, se escribe **`deliveryEmailSentAt`** para evitar correos duplicados.
 

@@ -53,7 +53,7 @@ Seguridad: reglas de Firestore y secretos bien configurados; no versionar ni com
 8. **Firebase en cliente** — SDK configurado de forma segura, auth (entrar / verificar correo), contexto de usuario en la UI.
 9. **Firebase Admin en Next** — Operaciones solo servidor contra Firestore (`orders-service`, catálogo, APIs de cuenta) sin exponer claves de servicio al navegador.
 10. **PayPal** — Crear orden, captura, retorno; estado reflejado en Firestore; webhook en backend cuando toque cerrar conciliación servidor-servidor.
-11. **Cloud Functions** — Build/deploy en `functions/`, secretos (p. ej. Resend), listeners de cambios en Firestore.
+11. **Cloud Functions** — Código archivado en `archivo/functions/`. En producción los correos salen por Resend desde Vercel.
 12. **Panel / cuenta** — «Mis pedidos», lectura de órdenes por usuario desde Firestore, mensajes claros, flujo post-pago.
 13. **Producción** — Proyecto Firebase en producción (reglas revisadas), variables en Vercel/hosting, dominio HTTPS, revisar cuotas/límites de Firestore y Functions.
 14. **Observabilidad y calidad** — Analytics, logs (Functions / consola Firebase), pruebas de checkout y auth.
@@ -80,6 +80,46 @@ Mercado Pago empresarial u OXXO: al menos una vía alternativa de pago definida 
 Mes 4 — Pulido + confianza
 
 Analytics y revisión de embudos simples (Firebase Analytics u otra fuente definida). Rendimiento core (imágenes, LCP razonable en home y tienda). Aviso de privacidad / tratamiento de datos y consentimiento donde toque analytics. Checklist legal mínimo comercial. Rutina de backup o exportación de datos críticos (pedidos/catálogo) según volumen esperado.
+
+### Desglose por semana (4 semanas por mes)
+
+Cada objetivo mensual de arriba repartido en cuatro entregas semanales. Alineado con el calendario de hitos más abajo en este documento.
+
+#### Mes 1 — Base lista para producción
+
+| Semana | Entrega de la semana |
+|--------|----------------------|
+| **Semana 1** | Congelar alcance v1 del sitio (marca, tienda, cuenta, contacto). Checklist de variables (Firebase, Vercel). Proyecto Firebase de producción creado o validado. Plan de dominio y DNS. |
+| **Semana 2** | Sitio público estable: landing y sección de contacto/leads si aplica. Deploy en Vercel conectado al repo; build estable. Documentar `.env` y secretos (sin credenciales en el repositorio). |
+| **Semana 3** | Tienda: catálogo real o semilla en Firestore alineado con lo que venderán. Flujo carrito → pedido con usuario autenticado y correo verificado. Reglas de Firestore en producción revisadas (lectura catálogo, escritura solo vía servidor u operaciones permitidas). |
+| **Semana 4** | Dominio HTTPS en URL pública. Cierre del mes: landing y tienda navegables; smoke tests manuales de registro, login y creación de pedido. Mini guía «cómo desplegar» y registro de incidencias conocidas. |
+
+#### Mes 2 — Pagos y postventa núcleo
+
+| Semana | Entrega de la semana |
+|--------|----------------------|
+| **Semana 1** | PayPal en sandbox de punta a punta: crear orden, aprobar pago de prueba, retorno al sitio. Estado `paid` en Firestore coherente con «Mis pedidos». |
+| **Semana 2** | Webhook de PayPal en backend: diseño, implementación, validación de firma o idempotencia según documentación oficial. Logs y manejo de casos de error. |
+| **Semana 3** | PayPal live en entorno limitado (pocos pedidos reales o equipo interno). Verificar webhook en producción. Notificaciones por correo (Resend en Vercel) probadas: pedido creado, pagado, cancelado y marcado entregado. |
+| **Semana 4** | Cierre del mes: flujo PayPal end-to-end estable en producción. Documentar flujo de soporte ante pago fallido o disputa. Revisión de copy y mensajes claros ante `paypal_not_configured` u otros fallos en la UI. |
+
+#### Mes 3 — Operación y segunda pasarela (uno de los dos o ambos ligero)
+
+| Semana | Entrega de la semana |
+|--------|----------------------|
+| **Semana 1** | Decisión de negocio: Mercado Pago empresarial vs OXXO vs «solo PayPal» documentada. Spike técnico (SDK o API, credenciales de prueba). |
+| **Semana 2** | MVP de la segunda pasarela elegida **o** documento de alcance aplazado con fecha. Esquema de campos en `orders` acordado con el método de pago elegido. |
+| **Semana 3** | Integración mínima viable en dev/staging. Pruebas con montos de prueba. Confirmar que no se rompe el flujo PayPal existente. |
+| **Semana 4** | Cierre del mes: flujo operativo de entrega (`delivered`) sin ambigüedad. Panel operativo liviano opcional (página interna restringida o proceso en consola Firebase) documentado para marcar envíos. |
+
+#### Mes 4 — Pulido + confianza
+
+| Semana | Entrega de la semana |
+|--------|----------------------|
+| **Semana 1** | Firebase Analytics (u otra herramienta elegida) con eventos clave definidos: vista tienda, inicio checkout, pago completado. Revisión de embudos simples. |
+| **Semana 2** | Pase de rendimiento core: imágenes, lazy load, LCP razonable en home y tienda. Correcciones rápidas donde el diagnóstico lo indique. |
+| **Semana 3** | Aviso de privacidad y tratamiento de datos. Consentimiento de cookies donde aplique analytics. Checklist legal mínimo comercial acordado con el negocio. |
+| **Semana 4** | Cierre del mes: rutina de backup o exportación de pedidos/catálogo según volumen esperado. Checklist final pre-lanzo amplio. Retro del trimestre y backlog post-v1. |
 
 Fuera del alcance de estos 4 meses salvo decisión explícita
 
@@ -160,3 +200,6 @@ Cumplimiento y tranquilidad legal básica: aviso de privacidad y consentimiento 
 Resiliencia del cobro: webhook de PayPal y flujos bien definidos disminuyen la dependencia de que el navegador del cliente «vuelva bien» a la página; menos pedidos «pagados en PayPal pero no registrados» en el sistema.
 
 Concentración en el core del negocio: menos tiempo en tareas repetitivas de registro manual y seguimiento disperso; más tiempo en surtido, calidad de servicio y relación con clientes recurrentes.
+
+
+re_MTv2Ltm5_9ggvUCkHv6atC7qqwqVR6wTx

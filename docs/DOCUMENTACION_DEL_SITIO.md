@@ -1,6 +1,6 @@
 # Documentación del sitio — JJ Hermanos
 
-Resumen de **qué incluye el proyecto**, **tecnologías** y **piezas conectadas**. La versión web estática anterior del sitio sigue en `legacy-static/` solo como respaldo.
+Resumen de **qué incluye el proyecto**, **tecnologías** y **piezas conectadas**. La versión web estática anterior del sitio sigue en `archivo/legacy-static/` solo como respaldo.
 
 ---
 
@@ -31,7 +31,7 @@ Los modelos Prisma (`Product`, `Order`, `Payment`, …) preparan **evolución** 
 
 | Pieza | Ubicación | Función |
 |-------|-----------|---------|
-| **Firebase Cloud Functions** | carpeta `functions/` | Correo de “pedido entregado” vía **Resend** (ver `CAMBIOS_PROXIMOS.md`) |
+| **Firebase Cloud Functions** | carpeta `archivo/functions/` | Código archivado. En producción los correos salen por Resend desde las rutas de Next en Vercel (ver `docs/CAMBIOS_PROXIMOS.md`) |
 | **firebase.json** | raíz | Config de deploy de funciones |
 
 ### Herramientas de desarrollo
@@ -112,7 +112,7 @@ La mayoría de rutas “de tienda” y PayPal exigen **Bearer** con ID token de 
 | `prisma:*` | Generate, migrate, Studio |
 | `npm run shop:backfill-delivered` | Rellenar `delivered: false` en pedidos antiguos (ver comentarios en `.env.example`) |
 
-En `functions/`: `npm run build`, `npm run deploy` (con Firebase CLI).
+En `archivo/functions/`: `npm run build`, `npm run deploy` (con Firebase CLI). No hace falta para el deploy actual en Vercel.
 
 ---
 
@@ -126,7 +126,7 @@ Lista detallada y placeholders en **`.env.example`**: Firebase web, credenciales
 
 - **App Next:** encaja bien en **Vercel** (o cualquier Node que ejecute `next build` / `next start`).
 - **Firestore + Auth:** proyecto **Firebase**.
-- **Correos al entregar:** despliegue de **Cloud Functions** en el mismo proyecto Firebase + **Resend** (`CAMBIOS_PROXIMOS.md`).
+- **Correos de pedidos:** Resend desde las APIs de Next en Vercel (`src/lib/mail/`). Las Cloud Functions quedaron en `archivo/functions/`.
 
 ---
 
@@ -144,4 +144,4 @@ La **tienda** es una vista aparte con carrito, autenticación y listado de pedid
 
 ---
 
-*Última revisión alineada con el árbol `src/` y dependencias del `package.json` del monorepo Next (funciones en `functions/`).*
+*Última revisión alineada con el árbol `src/` y dependencias del `package.json`. Funciones archivadas en `archivo/functions/`.*
